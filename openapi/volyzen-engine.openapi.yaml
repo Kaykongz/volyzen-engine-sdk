@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: Volyzen AI Trading Engine API
+  description: |
+    API for the Volyzen AI Algorithmic Trading Engine by Jamestall Kadzeya Lab.
+    Provides endpoints for managing connections, strategies, backtesting, live trading,
+    and compliance.
+  version: "1.0.0"
+servers:
+  - url: https://volyzen-engine.prod.railway.app/api/v1
+    description: Production Server
+  - url: http://localhost:8000/api/v1
+    description: Local Development
+paths:
+  /auth/token:
+    post:
+      tags:
+        - Auth
+      summary: Get JWT Token
+      operationId: getJwtToken
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+  /backtest/:
+    post:
+      tags:
+        - Trading
+      summary: Run a new backtest
+      operationId: runBacktest
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BacktestCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacktestResult'
+        '404':
+          description: Strategy not found
+  # ... Other paths would be defined here following the same structure ...
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Token:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum: [bearer]
+    BacktestCreate:
+      type: object
+      required:
+        - strategy_id
+        - symbol
+        - timeframe
+        - start_date
+        - end_date
+        - initial_capital
+      properties:
+        strategy_id:
+          type: integer
+        symbol:
+          type: string
+          example: 'BTC/USDT'
+        timeframe:
+          type: string
+          example: '1h'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        initial_capital:
+          type: number
+          format: float
+        risk_percentage:
+          type: number
+          format: float
+          default: 1.0
+    BacktestResult:
+      type: object
+      properties:
+        cagr:
+          type: number
+        sharpe_ratio:
+          type: number
+        max_drawdown:
+          type: number
+        win_rate:
+          type: number
+        profit_factor:
+          type: number
+        trades:
+          type: array
+          items:
+            type: object # Define trade schema
+---
+asyncapi: 2.6.0
+channels:
+  /ws/stream:
+    subscribe:
+      summary: Stream live trading data.
+      operationId: subscribeToTradeStream
+      message:
+        $ref: '#/components/messages/TradeEvent'
+components:
+  messages:
+    TradeEvent:
+      payload:
+        type: object
+        properties:
+          eventType:
+            type: string
+            enum: ['pnl_update', 'equity_update', 'order_fill', 'risk_alert']
+          data:
+            type: object
